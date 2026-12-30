@@ -42,9 +42,12 @@ internal class PlainGlass {
     fill.shader = null
     fill.color = argb(milk(b.parameters) * presence, 0xFFFFFF)
     canvas.drawPath(path, fill)
-    if (b.tint ushr 24 != 0) {
-      fill.color = argb((b.tint ushr 24) / 255f * presence, b.tint)
-      canvas.drawPath(path, fill)
+    if (b.outline != null) tint(canvas, path, b.tint, presence)
+    else {
+      canvas.save()
+      canvas.clipPath(path)
+      b.rects.zip(b.shapeTints).forEach { (r, c) -> if (c ushr 24 != 0) tint(canvas, Contour.of(r).path(), c, r.presence) }
+      canvas.restore()
     }
     fingerLight(finger)?.let {
       fill.shader = it
@@ -59,6 +62,11 @@ internal class PlainGlass {
             0f, box.top, 0f, box.bottom + 0.01f, intArrayOf(argb(0.5f * light * presence, 0xFFFFFF), side, side, argb(0.4f * light * presence, 0xFFFFFF)),
             floatArrayOf(0f, 0.35f, 0.65f, 1f), Shader.TileMode.CLAMP)
     canvas.drawPath(path, line)
+  }
+
+  private fun tint(canvas: Canvas, path: Path, color: Int, presence: Float) {
+    fill.color = argb((color ushr 24) / 255f * presence, color)
+    canvas.drawPath(path, fill)
   }
 
   /** How much white stands in for the blur and the face of the glass. */

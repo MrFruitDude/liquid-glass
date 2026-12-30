@@ -7,13 +7,28 @@ The API follows the one of SwiftUI in names and order of use, so that code and h
 the look and the API of Apple's Liquid Glass. It is not made by Apple, has nothing to do with Apple, and contains nothing of
 theirs.
 
-![The five presets over a picture](docs/images/presets.png)
+[![Demo: glass merges, morphs, bends text, is tuned, and floats over a list](docs/films/demo.webp)](docs/films/demo.mp4)
+
+[Watch the demo in full size](docs/films/demo.mp4)
 
 ```kotlin
 GlassScene(background = { Photo() }, modifier = Modifier.fillMaxSize()) {
   Text("Hello", Modifier.glassEffect().padding(16.dp))
 }
 ```
+
+## Watch it
+
+Each links to the film in full size.
+
+| | |
+|---|---|
+| [![Two buttons come together and part](docs/films/merge.webp)](docs/films/merge.mp4) | [![Buttons come out of a button and go back](docs/films/morph.webp)](docs/films/morph.mp4) |
+| Two buttons become one, and each keeps its tint | Buttons come out of a button and go back into it |
+| [![A pane of glass is dragged over text](docs/films/lens.webp)](docs/films/lens.mp4) | [![Glass over a list that scrolls](docs/films/scroll.webp)](docs/films/scroll.mp4) |
+| A pane that is pressed and dragged over text | Over a list that scrolls, with a press |
+
+The films are drawn frame by frame by the library itself, as Android 15 draws it in the tests, not recorded on a phone.
 
 ## Tune it
 
@@ -44,6 +59,8 @@ Glass.regular
 | `shadow` | around the glass | 0 to 2 | 1 | 0 |
 | `pressGrowth` | how much `interactive()` glass grows under a finger | 0 to 2 | 1 | 1 |
 
+[![Each setting goes up and down](docs/films/tune.webp)](docs/films/tune.mp4)
+
 Low, default and high (the first three with `frosting(1.dp)`, to show what the edge does):
 
 | | |
@@ -57,6 +74,8 @@ Low, default and high (the first three with `frosting(1.dp)`, to show what the e
 | `brightness` | ![brightness](docs/images/tune-brightness.png) |
 | `saturation` | ![saturation](docs/images/tune-saturation.png) |
 | `shadow` | ![shadow](docs/images/tune-shadow.png) |
+
+![The five presets over a picture](docs/images/presets.png)
 
 **Presets:** `Glass.regular`, `Glass.clear`, `Glass.frosted`, `Glass.crystal`, `Glass.prism`, and `Glass.identity` for none.
 
@@ -84,8 +103,8 @@ The library is not published yet. Until then, build it: `./gradlew publishToMave
 repositories { mavenLocal() }
 
 dependencies {
-  implementation("io.github.mrfruitdude.liquidglass:liquid-glass-compose:0.1.0")   // Jetpack Compose
-  implementation("io.github.mrfruitdude.liquidglass:liquid-glass-views:0.1.0")     // plain views
+  implementation("io.github.mrfruitdude.liquidglass:liquid-glass-compose:0.2.0")   // Jetpack Compose
+  implementation("io.github.mrfruitdude.liquidglass:liquid-glass-views:0.2.0")     // plain views
 }
 ```
 
@@ -104,6 +123,26 @@ Box {
 ```
 
 For a wallpaper or any other fixed picture, `rememberGlassBackdrop(picture)` is much less work, most of all before Android 13.
+
+## How glass meets glass
+
+Put pieces that belong together in one `GlassEffectContainer(spacing = 20.dp)`. What they then do was measured on a current desktop
+system, shape and motion alike, and follows those numbers:
+
+- **They reach for each other.** Edges that lie opposite stretch out when they are closer than the spacing, and touch at half of
+  it. The spacing is 8 dp unless you say otherwise. A row whose gaps are at least half the spacing stays apart at rest.
+- **They do not swell.** How far two edges melt depends on how much they face each other. Pieces that lie over each other keep their
+  outline, where a plain metaball would bulge.
+- **Tints stay with their own shape** and fade out within 10 dp beyond it. Glass of another kind, regular beside clear, never melts.
+- **What comes grows out of its neighbour**, if that is within the spacing. The neighbour swells and leans over, then lets go. If it
+  has to make room anyway, both part at once. What goes returns the same way, with what was on it.
+- **What comes alone** appears a fifth larger and settles.
+
+`animationSpec` replaces all of this motion by one of yours. The formula is in
+[shapes.glsl](core/src/main/resources/io/github/mrfruitdude/liquidglass/shaders/shapes.glsl), the motion in
+[GlassMotion.kt](core/src/main/kotlin/io/github/mrfruitdude/liquidglass/GlassMotion.kt), and the tests hold both to the measured values.
+
+`GlassContainerView` melts in the same way, but does not animate what comes and goes.
 
 ## Side by side
 
@@ -132,7 +171,7 @@ For a wallpaper or any other fixed picture, `rememberGlassBackdrop(picture)` is 
 | `view.cornerConfiguration = .capsule()` | `view.cornerConfiguration = CornerConfiguration.capsule()` |
 
 ```swift
-GlassEffectContainer(spacing: 24) {
+GlassEffectContainer(spacing: 40) {
   HStack(spacing: 12) {
     Image(systemName: "plus").frame(width: 64, height: 64)
       .glassEffect(.regular.interactive())
@@ -147,7 +186,7 @@ GlassEffectContainer(spacing: 24) {
 ```
 
 ```kotlin
-GlassEffectContainer(spacing = 24.dp) {
+GlassEffectContainer(spacing = 40.dp) {
   Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
     Icon(Plus, null, Modifier
         .glassEffect(Glass.regular.interactive())
@@ -170,7 +209,7 @@ What differs:
 - **Order.** SwiftUI wraps what is written before; a Compose modifier wraps what follows. So the glass is written before the size
   and the padding that it is to cover. `glassEffectID` and its kin still follow `glassEffect`.
 - **`in`** is a word that Kotlin keeps for itself. The shape is the second parameter, called `shape`, and a namespace is just given.
-- **No `withAnimation`.** Glass that comes or goes in a container moves by the container's `animationSpec`.
+- **No `withAnimation`.** Glass that comes, goes or makes room in a container moves by itself, or by the container's `animationSpec`.
 - **Edges need a length.** `scrollEdgeEffectStyle` takes how far bars reach over the content.
 
 Not there: light and dark versions of the regular glass that follow what is behind it, automatic colours for the words on it,

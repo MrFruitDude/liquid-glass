@@ -58,9 +58,9 @@ internal class ShaderGlass : BodyDrawing {
               fresh = true
             }
     val now =
-        GlassUniforms.material(p, density, body.tint, finger, -l.toFloat(), -t.toFloat()) +
-            if (outline != null) mapOf("uThere" to floatArrayOf(body.presence), "at" to floatArrayOf(l.toFloat(), t.toFloat()))
-            else GlassUniforms.shapes(body.rects, body.melt, kind as Int, -l.toFloat(), -t.toFloat())
+        GlassUniforms.material(p, density, finger, -l.toFloat(), -t.toFloat()) +
+            if (outline != null) GlassUniforms.path(body.presence, body.tint) + mapOf("at" to floatArrayOf(l.toFloat(), t.toFloat()))
+            else GlassUniforms.shapes(body.rects, body.melt, kind as Int, -l.toFloat(), -t.toFloat(), body.shapeTints, GlassUniforms.TINT_FADE * density)
     val sigma = p.frosting * density
     if (fresh || sigma != blur || outline !== shape || !same(now, values)) {
       shape = outline

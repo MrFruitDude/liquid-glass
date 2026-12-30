@@ -25,6 +25,8 @@ android {
         it.systemProperty("robolectric.pixelCopyRenderMode", "hardware")
         // Where the pictures of the README are written, see PicturesTest.
         it.systemProperty("pictures", rootProject.file("docs/images").path)
+        // And its films, see FilmsTest: only with -Pfilms=folder.
+        it.systemProperty("films", providers.gradleProperty("films").map { f -> rootProject.file(f).path }.getOrElse(""))
         it.maxHeapSize = "2g"
       }
     }

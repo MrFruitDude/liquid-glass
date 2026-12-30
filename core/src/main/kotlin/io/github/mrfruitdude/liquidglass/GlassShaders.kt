@@ -69,12 +69,11 @@ public data class GlassFinger(val x: Float, val y: Float, val reach: Float, val 
 /** The values of the uniforms, by name. The same for AGSL and GLSL. */
 public object GlassUniforms {
   /**
-   * Those of `glass.glsl`: [p] in dp, [density] px to one, [tint] as ARGB (0 is none), and [finger] moved by [dx], [dy] px.
+   * Those of `glass.glsl`: [p] in dp, [density] px to one, and [finger] moved by [dx], [dy] px.
    */
   public fun material(
       p: GlassParameters,
       density: Float,
-      tint: Int = 0,
       finger: GlassFinger = GlassFinger.None,
       dx: Float = 0f,
       dy: Float = 0f,
@@ -98,18 +97,40 @@ public object GlassUniforms {
           "uHair" to floatArrayOf(p.hairline, p.hairlineDepth, p.hairlineWidth),
           "uBleed" to floatArrayOf(p.bleedAmount, p.bleedHeight, p.bleedLighten, p.bleedNormal),
           "uBleedColor" to floatArrayOf(p.bleedSaturation),
-          "uTint" to
-              floatArrayOf((tint shr 16 and 255) / 255f, (tint shr 8 and 255) / 255f, (tint and 255) / 255f, (tint ushr 24) / 255f),
           "uDrop" to floatArrayOf(p.shadowOpacity, p.shadowRadius, p.shadowOffset),
           "uRing" to floatArrayOf(p.ringShadowOpacity, p.ringShadowOffset, p.ringShadowStroke, maxOf(p.ringShadowBlur, 0.01f)),
           "uFinger" to floatArrayOf(finger.x + dx, finger.y + dy, maxOf(finger.reach, 1f), finger.strength))
 
-  /** Those of `shapes.glsl`: [rects] moved by [dx], [dy] px, with room for [room] of them. [melt] as in [GlassField]. */
-  public fun shapes(rects: List<GlassRect>, melt: Float, room: Int, dx: Float = 0f, dy: Float = 0f): Map<String, FloatArray> {
+  /** Those of `path.glsl` but for the picture of the depth: [presence] is how much there is of the glass, [tint] as ARGB. */
+  public fun path(presence: Float, tint: Int = 0): Map<String, FloatArray> =
+      linkedMapOf("uThere" to floatArrayOf(presence), "uTint" to FloatArray(4).also { color(tint, it, 0) })
+
+  /** A tint reaches this far beyond its own shape, in dp. */
+  public const val TINT_FADE: Float = 10f
+
+  private fun color(argb: Int, to: FloatArray, at: Int) {
+    for (i in 0..2) to[at + i] = (argb shr (16 - 8 * i) and 255) / 255f
+    to[at + 3] = (argb ushr 24) / 255f
+  }
+
+  /**
+   * Those of `shapes.glsl`: [rects] moved by [dx], [dy] px, with room for [room] of them. [melt] as in [GlassField], [tints]
+   * as ARGB, one for each (missing ones are none), and [fade] is [TINT_FADE] in px.
+   */
+  public fun shapes(
+      rects: List<GlassRect>,
+      melt: Float,
+      room: Int,
+      dx: Float = 0f,
+      dy: Float = 0f,
+      tints: List<Int> = emptyList(),
+      fade: Float = TINT_FADE,
+  ): Map<String, FloatArray> {
     require(rects.size <= room) { "${rects.size} shapes, room for $room" }
     val shape = FloatArray(4 * room)
     val corner = FloatArray(4 * room)
     val kind = FloatArray(2 * room)
+    val tint = FloatArray(4 * room)
     for (i in 0 until room) {
       val r = rects.getOrNull(i)
       if (r == null) {
@@ -126,7 +147,8 @@ public object GlassUniforms {
       corner[4 * i + 3] = r.bottomLeft
       kind[2 * i] = r.smoothing
       kind[2 * i + 1] = r.presence
+      color(tints.getOrElse(i) { 0 }, tint, 4 * i)
     }
-    return linkedMapOf("uShape" to shape, "uCorner" to corner, "uKind" to kind, "uMelt" to floatArrayOf(melt))
+    return linkedMapOf("uShape" to shape, "uCorner" to corner, "uKind" to kind, "uTint" to tint, "uTintFade" to floatArrayOf(fade), "uMelt" to floatArrayOf(melt))
   }
 }

@@ -26,7 +26,7 @@ class EngineTest {
   fun androidTakesTheShadersAndTheirValues() {
     for (n in listOf(1, 2, 4, 8, 16)) {
       val s = RuntimeShader(GlassShaders.agsl(n))
-      val values = GlassUniforms.material(GlassParameters.Regular, 2f, 0x802B6CF6.toInt()) + GlassUniforms.shapes(listOf(GlassRect(0f, 0f, 90f, 40f, 20f)), 10f, n)
+      val values = GlassUniforms.material(GlassParameters.Regular, 2f) + GlassUniforms.shapes(listOf(GlassRect(0f, 0f, 90f, 40f, 20f)), 10f, n, tints = listOf(0x802B6CF6.toInt()))
       for ((name, v) in values) s.setFloatUniform(name, v)
     }
     RuntimeShader(GlassShaders.agslPath()).setFloatUniform("uThere", 1f)

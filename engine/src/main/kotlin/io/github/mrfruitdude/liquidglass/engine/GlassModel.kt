@@ -132,7 +132,8 @@ public class GlassOutline private constructor(internal val path: Path, internal 
  * A piece of glass: [rects], which melt together by [melt] px (see `GlassField`), or an [outline] in their place.
  *
  * @property parameters the look, in dp
- * @property tint an ARGB colour; 0 is none
+ * @property tint an ARGB colour for all of it; 0 is none
+ * @property tints one for each of [rects] in place of [tint], or empty: they stay apart where the shapes melt
  * @property presence of an [outline], 0 to 1; rectangles have their own
  */
 public data class GlassBody(
@@ -142,7 +143,11 @@ public data class GlassBody(
     val melt: Float = 0f,
     val outline: GlassOutline? = null,
     val presence: Float = 1f,
+    val tints: List<Int> = emptyList(),
 ) {
+  internal val shapeTints: List<Int>
+    get() = tints.ifEmpty { rects.map { tint } }
+
   internal val visible: Boolean
     get() = if (outline != null) presence > 0f else rects.any { it.presence > 0f && it.width > 0f && it.height > 0f }
 

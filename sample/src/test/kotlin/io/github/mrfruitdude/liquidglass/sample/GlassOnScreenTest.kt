@@ -6,6 +6,7 @@
  */
 package io.github.mrfruitdude.liquidglass.sample
 
+import android.graphics.Bitmap
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -126,6 +127,77 @@ class GlassOnScreenTest {
     val none = Color(0xFF204080)
     assertEquals(none.green, Color(between(0)).green, 0.03f)
     assertTrue(Color(between(30)).green > none.green + 0.04f)
+  }
+
+  @Test
+  fun tintsStayApartWhereGlassMeltsAndOtherGlassStaysApart() {
+    fun two(a: Glass, b: Glass) = picture {
+      GlassScene({ Box(Modifier.fillMaxSize().background(Color(0xFF808080))) }, Modifier.fillMaxSize()) {
+        GlassEffectContainer(Modifier.offset(60.dp, 100.dp), spacing = 40.dp) {
+          Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { for (g in listOf(a, b)) Box(Modifier.glassEffect(g, Circle).size(80.dp)) }
+        }
+      }
+    }
+    val plain = Glass.regular.shadow(0f)
+    val tinted = two(plain.tint(Color(0xCCFF0000)), plain.tint(Color(0xCC0000FF)))
+    val left = Color(tinted.getPixel(2 * 100, 2 * 140))
+    val right = Color(tinted.getPixel(2 * 188, 2 * 140))
+    assertTrue(left.red > left.blue + 0.3f && right.blue > right.red + 0.3f)
+    // Between the two there is glass, though not beside it.
+    fun Bitmap.between() = Color(getPixel(2 * 144, 2 * 140)).green
+    assertTrue(tinted.between() != Color(0xFF808080).green)
+    assertEquals(Color(0xFF808080).green, two(plain, Glass.clear.shadow(0f)).between(), 0.01f)
+  }
+
+  /** The second new one is far from the old one, but next to the first: both come out of the old one, not out of nothing. */
+  @Test
+  fun aWholeRowGrowsOutOfOnePiece() {
+    var more by mutableStateOf(false)
+    val stage = Stage {
+      GlassScene({ Box(Modifier.fillMaxSize().background(Color(0xFF204080))) }, Modifier.fillMaxSize()) {
+        GlassEffectContainer(Modifier.offset(20.dp, 100.dp), spacing = 30.dp) {
+          Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+            for (i in 0..if (more) 2 else 0) Box(Modifier.glassEffect(Glass.clear.interactive(), Circle).size(70.dp))
+          }
+        }
+      }
+    }
+    stage.picture()
+    more = true
+    stage.pass(16)
+    stage.picture()
+    stage.pass(150)
+    fun there() = Color(stage.picture().getPixel(2 * 235, 2 * 135)).green - Color(0xFF204080).green
+    // Still inside the first, and later in its place.
+    assertEquals(0f, there(), 0.01f)
+    stage.pass(1000)
+    assertTrue(there() > 0.04f)
+    stage.close()
+  }
+
+  /** What is on glass goes with it: seen half way, then gone. */
+  @Test
+  fun contentLeavesWithItsGlass() {
+    var more by mutableStateOf(true)
+    val stage = Stage {
+      GlassScene({ Box(Modifier.fillMaxSize().background(Color(0xFF204080))) }, Modifier.fillMaxSize()) {
+        GlassEffectContainer(Modifier.offset(40.dp, 100.dp), spacing = 30.dp) {
+          Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+            Box(Modifier.glassEffect(Glass.clear, Circle).size(80.dp))
+            if (more) Box(Modifier.glassEffect(Glass.clear, Circle).size(80.dp).background(Color.Red))
+          }
+        }
+      }
+    }
+    fun red() = stage.picture().let { b -> (0 until b.width step 4).maxOf { Color(b.getPixel(it, 2 * 140)).run { red - blue } } }
+    assertTrue(red() > 0.9f)
+    more = false
+    stage.pass(16)
+    val soon = red()
+    assertTrue("$soon", soon > 0.3f)
+    stage.pass(1200)
+    assertTrue(red() < 0.1f)
+    stage.close()
   }
 
   @Test

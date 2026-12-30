@@ -34,7 +34,8 @@ Replace the word `SHAPES` by the number of rectangles, 1 to 16.
 | `brightness` | `uBrightness` | share of white |
 | `saturation` | `uSaturation` | share |
 | `shadow` | `uShadow` | times the preset |
-| `tint` | `uTint` | not premultiplied |
+| `tint` | `uTint`, one for each shape; `uTintFade` | not premultiplied; px |
+| spacing of a container | `uMelt` | px |
 
 The other uniforms are what a preset is made of. In Kotlin, `GlassUniforms.material(GlassParameters.Clear, density)` has all of them
 by name; elsewhere, print that once and take the numbers over. `GlassParameters.forSize` lets small panes bend and blur less.

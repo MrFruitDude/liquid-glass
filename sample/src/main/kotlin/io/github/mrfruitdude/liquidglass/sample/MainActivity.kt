@@ -229,7 +229,7 @@ fun Melt(expandedAtFirst: Boolean = false) {
           }
         }
       }
-      GlassEffectContainer(spacing = 24.dp) {
+      GlassEffectContainer(spacing = 36.dp) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
           Box(Modifier.glassEffect(glass, Circle).glassEffectID("toggle", names).size(64.dp).clickable(null, null) { more = !more }, contentAlignment = Alignment.Center) {
             SignOf(if (more) Sign.More else Sign.Plus)
@@ -241,7 +241,7 @@ fun Melt(expandedAtFirst: Boolean = false) {
           }
         }
       }
-      GlassEffectContainer(spacing = 20.dp) {
+      GlassEffectContainer(spacing = 36.dp) {
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
           Sign.entries.take(4).forEachIndexed { i, s ->
             Box(Modifier.glassEffect(glass).glassEffectUnion(i / 2, names).size(64.dp), contentAlignment = Alignment.Center) { SignOf(s) }

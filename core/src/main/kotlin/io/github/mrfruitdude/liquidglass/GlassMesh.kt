@@ -347,6 +347,19 @@ public object GlassMeshes {
     }
   }
 
+  /** The colour of one shape around it, [c] being its own outline: it fades out within [fade] px. ARGB. */
+  public fun tint(c: Contour, argb: Int, fade: Float): LightMesh {
+    val steps = 8
+    val a = (argb ushr 24) / 255f
+    val depths = FloatArray(steps + 1) { -fade * (steps - it) / steps }
+    val colors = IntArray(c.size * depths.size) {
+      val s = ((steps - it / c.size) / steps.toFloat()).pow(1.1f)
+      val on = a * (1f - s * s * s * (s * (s * 6f - 15f) + 10f))
+      ((on * 255f + 0.5f).toInt().coerceIn(0, 255) shl 24) or (argb and 0xFFFFFF)
+    }
+    return LightMesh(c.inset(depths), colors, bands(c.size, depths.size))
+  }
+
   private inline fun colored(
       c: Contour,
       p: GlassParameters,

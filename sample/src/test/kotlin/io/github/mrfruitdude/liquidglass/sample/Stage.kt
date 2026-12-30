@@ -9,6 +9,7 @@ package io.github.mrfruitdude.liquidglass.sample
 import android.graphics.Bitmap
 import android.os.Handler
 import android.os.Looper
+import android.view.MotionEvent
 import android.view.PixelCopy
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -51,6 +52,26 @@ class Stage(content: @Composable () -> Unit) {
       clock.sendFrame(now)
       shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(16))
     }
+  }
+
+  /** A finger at [x], [y] px. */
+  fun touch(action: Int, x: Float, y: Float) {
+    val e = MotionEvent.obtain(now / 1_000_000, now / 1_000_000, action, x, y, 0)
+    activity.dispatchTouchEvent(e)
+    e.recycle()
+  }
+
+  /** One frame of a film with [rate] of them a second, into [b]: no other time goes by. */
+  fun frame(b: Bitmap, rate: Int) {
+    Snapshot.sendApplyNotifications()
+    now += 1_000_000_000L / rate
+    clock.sendFrame(now)
+    Snapshot.sendApplyNotifications()
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofNanos(1_000_000_000L / rate))
+    var result = -1
+    PixelCopy.request(activity.window, b, { result = it }, Handler(Looper.getMainLooper()))
+    shadowOf(Looper.getMainLooper()).idle()
+    assertEquals(PixelCopy.SUCCESS, result)
   }
 
   fun picture(): Bitmap {

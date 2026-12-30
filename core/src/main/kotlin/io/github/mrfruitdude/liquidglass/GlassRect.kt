@@ -112,21 +112,24 @@ public data class GlassRect(
 }
 
 /**
- * Several rectangles that melt together where they come close, as shapes.glsl works them out. [melt] is how much their
- * depths may differ for that, in px; see [meltOf].
+ * Several rectangles that melt together where they come close, as shapes.glsl works them out: joined one after the other by a
+ * smooth union that is as wide as their edges face each other. Shapes that lie over each other do not swell.
+ *
+ * [melt] is the spacing of the container in px. Edges that lie opposite reach out for each other when they are closer than
+ * that, and touch at half of it.
  */
 public class GlassField(public val rects: List<GlassRect>, public val melt: Float) : DepthField {
   override fun depth(x: Float, y: Float): Float = outline(x, y, FloatArray(2))
 
-  /** The depth at [x], [y], and which way the edge faces, into [normal]. */
+  /** The depth at [x], [y], and the mix of the ways the edges face, into [normal]: shorter than 1 between two shapes. */
   public fun outline(x: Float, y: Float, normal: FloatArray): Float {
     val h = FloatArray(2)
     var gx = 0f
     var gy = 0f
     var d = -1e5f
-    val k = max(melt, 1e-3f)
     for (r in rects) {
       val e = r.outline(x, y, h)
+      val k = max(melt * (0.5f - 0.5f * (gx * h[0] + gy * h[1])).coerceIn(0f, 1f), 1e-3f)
       val t = max(k - abs(d - e), 0f)
       val part = t / (2f * k)
       val share = if (d > e) part else 1f - part
@@ -134,15 +137,8 @@ public class GlassField(public val rects: List<GlassRect>, public val melt: Floa
       gy += (h[1] - gy) * share
       d = max(d, e) + t * t / (4f * k)
     }
-    val l = sqrt(gx * gx + gy * gy)
-    normal[0] = if (l > 1e-4f) gx / l else 0f
-    normal[1] = if (l > 1e-4f) gy / l else -1f
-    return d / max(l, 0.5f)
-  }
-
-  /** Helps to use it. */
-  public companion object {
-    /** The [melt] with which shapes [spacing] apart just begin to swell towards each other and join well before they touch. */
-    public fun meltOf(spacing: Float): Float = 1.5f * spacing
+    normal[0] = gx
+    normal[1] = gy
+    return d
   }
 }

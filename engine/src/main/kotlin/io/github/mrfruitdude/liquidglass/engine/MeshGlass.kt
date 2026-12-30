@@ -27,6 +27,7 @@ import io.github.mrfruitdude.liquidglass.GlassFinger
 import io.github.mrfruitdude.liquidglass.GlassMesh
 import io.github.mrfruitdude.liquidglass.GlassMeshes
 import io.github.mrfruitdude.liquidglass.GlassParameters
+import io.github.mrfruitdude.liquidglass.GlassUniforms
 import io.github.mrfruitdude.liquidglass.LightMesh
 import io.github.mrfruitdude.liquidglass.Piece
 import kotlin.math.ceil
@@ -43,6 +44,8 @@ internal class MeshGlass : BodyDrawing {
   private class Edge(val path: Path, val lens: GlassMesh?, val pieces: List<Piece>, val clips: List<Path>, val maps: List<Matrix>, val light: LightMesh, val hair: LightMesh, val shadow: LightMesh?)
 
   private var edges: List<Edge> = emptyList()
+  /** Of several shapes, each its own outline, the edge of its colour, and that. */
+  private var tints: List<Triple<Path, LightMesh, Int>> = emptyList()
   private var madeFor: Any? = null
   private var body: GlassBody? = null
   private var box = RectF()
@@ -72,9 +75,16 @@ internal class MeshGlass : BodyDrawing {
     this.density = density
     this.finger = finger
     val picture = source.picture
-    val key = listOf(body.rects.map { it.copy(presence = 1f) }, body.outline, body.melt, p, density, picture != null)
+    val key = listOf(body.rects.map { it.copy(presence = 1f) }, body.outline, body.melt, p, density, picture != null, body.shapeTints)
     if (key != madeFor) {
       madeFor = key
+      tints =
+          if (body.outline != null || body.rects.size < 2) emptyList()
+          else
+              body.rects.zip(body.shapeTints).filter { (r, c) -> c ushr 24 != 0 && r.side > 1f }.map { (r, c) ->
+                val own = Contour.of(r)
+                Triple(own.path(), GlassMeshes.tint(own, c, GlassUniforms.TINT_FADE * density), c)
+              }
       edges = contours(body, density, picture == null).map { edge(it, body.side * 0.48f, picture == null) }
     }
     val filter = ColorMatrixColorFilter(faceOf(p))
@@ -148,10 +158,14 @@ internal class MeshGlass : BodyDrawing {
           canvas.restore()
         }
       }
-      if (b.tint ushr 24 != 0) {
-        film.shader = null
-        film.color = b.tint
-        canvas.drawRect(box, film)
+      film.shader = null
+      if (b.outline != null || b.rects.size == 1) {
+        film.color = if (b.outline != null) b.tint else b.shapeTints[0]
+        if (film.color ushr 24 != 0) canvas.drawRect(box, film)
+      } else for ((path, ring, color) in tints) {
+        film.color = color
+        canvas.drawPath(path, film)
+        canvas.light(ring, over)
       }
       fingerLight(finger)?.let {
         film.shader = it

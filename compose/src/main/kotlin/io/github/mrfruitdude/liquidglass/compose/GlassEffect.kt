@@ -10,9 +10,7 @@ package io.github.mrfruitdude.liquidglass.compose
 import android.graphics.Matrix as AndroidMatrix
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
@@ -74,12 +72,12 @@ public fun Modifier.glassEffectTransition(transition: GlassEffectTransition): Mo
 /** How glass comes and goes, see [Modifier.glassEffectTransition]. */
 public enum class GlassEffectTransition {
   /**
-   * It grows out of the glass next to it, and goes back into it, if that is within the spacing of the container. Else it
-   * comes like [materialize]. The default.
+   * It grows out of the glass next to it, which swells and leans towards it, and goes back into it, if that is within the
+   * spacing of the container. Else it comes like [materialize]. The default.
    */
   matchedGeometry,
 
-  /** It appears in its place: the light begins to bend, and the content fades in. */
+  /** It appears in its place, a little larger at first: the light begins to bend, and the content fades in. */
   materialize,
 
   /** It is there, or it is not. */
@@ -346,21 +344,21 @@ internal class GlassEffectNode(private var named: Glass?, var shape: Shape) :
   }
 
   override fun ContentDrawScope.draw() {
-    val alpha: Float
-    if (host == null) {
-      refresh()
-      drawn = true
-      drawIntoCanvas { painter?.draw(it.nativeCanvas) }
-      alpha = 1f
-    } else alpha = host?.contentAlpha(this@GlassEffectNode) ?: 1f
-    // Other outlines do not grow, so what is on them does not either.
-    val t = if (glass.isInteractive && made?.outline == null) touch?.shape(size.width, size.height, density, glass.parameters.pressGrowth) else null
-    if (alpha <= 0f) return
-    val fades = alpha < 1f
-    if (fades) drawContext.canvas.saveLayer(Rect(Offset.Zero, size), Paint().apply { this.alpha = alpha })
+    val h = host
+    if (h != null) return h.content(this@GlassEffectNode, this) { this@draw.touched() }
+    refresh()
+    drawn = true
+    drawIntoCanvas { painter?.draw(it.nativeCanvas) }
+    touched()
+  }
+
+  /** The content, moved and stretched with the glass under a finger. */
+  private fun ContentDrawScope.touched() {
+    // Other outlines do not grow, so what is on them does not either. The density is not asked of this scope: while it is
+    // recorded into a layer, it would ask itself without end.
+    val t = if (glass.isInteractive && made?.outline == null) touch?.shape(size.width, size.height, requireDensity().density, glass.parameters.pressGrowth) else null
     if (t == null || (t.sx == 1f && t.sy == 1f && t.x == 0f && t.y == 0f)) drawContent()
-    else withTransform({ translate(t.x, t.y); scale(t.sx, t.sy) }) { this@draw.drawContent() }
-    if (fades) drawContext.canvas.restore()
+    else withTransform({ translate(t.x, t.y); scale(t.sx, t.sy) }) { this@touched.drawContent() }
   }
 
   companion object Key

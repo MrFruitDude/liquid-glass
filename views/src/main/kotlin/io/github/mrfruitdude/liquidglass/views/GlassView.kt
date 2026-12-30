@@ -20,7 +20,6 @@ import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import android.view.animation.PathInterpolator
 import android.widget.FrameLayout
-import io.github.mrfruitdude.liquidglass.GlassField
 import io.github.mrfruitdude.liquidglass.GlassFinger
 import io.github.mrfruitdude.liquidglass.GlassParameters
 import io.github.mrfruitdude.liquidglass.GlassRect
@@ -328,8 +327,11 @@ public open class GlassView @JvmOverloads constructor(context: Context, attrs: A
  * `UIVisualEffectView` with a `UIGlassContainerEffect`. The [backdrop] is set on this view alone.
  */
 public open class GlassContainerView @JvmOverloads constructor(context: Context, attrs: AttributeSet? = null) : GlassDrawingView(context, attrs) {
-  /** Pieces of glass of the same look melt together where they are closer than this, dp. */
-  public var spacing: Float = 10f
+  /**
+   * Edges that lie opposite reach out for each other when they are closer than this, and touch at half of it, dp. Pieces of the
+   * same look melt, whatever their tints.
+   */
+  public var spacing: Float = 8f
     set(value) {
       field = value
       invalidate()
@@ -366,16 +368,16 @@ public open class GlassContainerView @JvmOverloads constructor(context: Context,
   }
 
   override fun bodies(density: Float): List<GlassBody> {
-    val looks = LinkedHashMap<GlassEffect, ArrayList<GlassRect>>()
+    val looks = LinkedHashMap<GlassParameters, ArrayList<Pair<GlassRect, Int>>>()
     for (v in members) {
       val e = v.effect ?: continue
       if (v.width == 0 || v.height == 0 || !v.isShown) continue
       val (x, y, k) = place(v)
-      looks.getOrPut(e.copy(isInteractive = false)) { ArrayList() } +=
-          v.rect(density).run { GlassRect(x, y, width * k, height * k, topLeft * k, topRight * k, bottomRight * k, bottomLeft * k, smoothing, v.alpha) }
+      looks.getOrPut(e.parameters) { ArrayList() } +=
+          v.rect(density).run { GlassRect(x, y, width * k, height * k, topLeft * k, topRight * k, bottomRight * k, bottomLeft * k, smoothing, v.alpha) } to (e.tintColor ?: 0)
     }
-    return looks.flatMap { (e, rects) ->
-      rects.chunked(GlassShaders.MOST_SHAPES).map { GlassBody(it, e.parameters, e.tintColor ?: 0, GlassField.meltOf(spacing * density)) }
+    return looks.flatMap { (p, all) ->
+      all.chunked(GlassShaders.MOST_SHAPES).map { some -> GlassBody(some.map { it.first }, p, melt = spacing * density, tints = some.map { it.second }) }
     }
   }
 

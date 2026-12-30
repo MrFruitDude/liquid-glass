@@ -5,6 +5,7 @@
 // The glass itself. Needs before it:
 //   vec4 behind(vec2 w)                              what lies behind the glass at w, blurred; not premultiplied
 //   float field(vec2 w, out vec2 n, out float there) see shapes.glsl and path.glsl
+//   vec4 tintAt(vec2 w)                              the same
 // Written in what GLSL ES 3.00 and AGSL have in common. Lengths are dp unless they are said to be px.
 // shade(w) is the colour at w, premultiplied.
 
@@ -31,7 +32,6 @@ uniform vec2 uLight;            // the line the light comes along, as a unit vec
 uniform vec3 uHair;             // the dark line on the outline: strength, depth, half width
 uniform vec4 uBleed;            // colour from far in, near the edge: how far in, how deep it is seen, share that lightens, share laid over
 uniform float uBleedColor;      // its saturation
-uniform vec4 uTint;             // colour of the glass, not premultiplied; alpha is how strong
 uniform vec3 uDrop;             // soft shadow: strength, how far it reaches, how far down it lies
 uniform vec4 uRing;             // a shadow in the shape of a ring: strength, how far down, width, blur
 uniform vec4 uFinger;           // x, y in px; reach of its light in px; strength 0 to 1
@@ -72,7 +72,8 @@ vec4 shade(vec2 w) {
     vec2 n = vec2(0.0);
     float there = 0.0;
     float px = field(w, n, there), d = px / uDensity;
-    float cov = clamp(0.5 + px, 0.0, 1.0) * there;
+    // Between two shapes the depth grows by less than a px per px.
+    float cov = clamp(0.5 + px / clamp(length(n), 0.35, 1.0), 0.0, 1.0) * there;
     float hair = min(uHair.x * uHighlight, 1.0) * there * line(d, uHair.y, uHair.z);
     float dark = cov < 1.0 ? shadowAt(w) : 0.0;
     if (cov <= 0.0) return vec4(0.0, 0.0, 0.0, 1.0 - (1.0 - hair) * (1.0 - dark));
@@ -107,7 +108,8 @@ vec4 shade(vec2 w) {
         c = mix(c, b, uBleed.w * part);
     }
     // A tint keeps the light and dark of what is behind it.
-    c = mix(c, uTint.rgb * (0.75 + 0.35 * dot(c, LUM)), uTint.a);
+    vec4 tint = tintAt(w);
+    c = mix(c, tint.rgb * (0.75 + 0.35 * dot(c, LUM)), tint.a);
 
     c *= 1.0 + uHighlight * byFacing(facing, uGlow.x, uGlow.y, uGlow.z, uEdge.z) * (1.0 - smoothstep(0.0, max(uGlow.w, 0.01), di));
     c += max(1.0 - c, 0.0) * (0.27 * lit + 0.15 * uFinger.w * uFinger.w * there);
@@ -117,7 +119,7 @@ vec4 shade(vec2 w) {
     c += (uHighlight * byFacing(facing, uRim.x, uRim.y, uRim.z, uEdge.y) + catches)
         * vec3(line(d, uRim.w - apart, uEdge.x), line(d, uRim.w, uEdge.x), line(d, uRim.w + apart, uEdge.x));
 
-    float body = cov * max(at.a, uTint.a);
+    float body = cov * max(at.a, tint.a);
     float o = (1.0 - body) * (1.0 - dark);
     return vec4(clamp(c, 0.0, 1.0) * (body * (1.0 - hair)), 1.0 - o * (1.0 - hair));
 }

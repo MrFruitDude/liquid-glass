@@ -110,15 +110,35 @@ class GlassRectTest {
   @Test
   fun shapesMeltOnlyWhereTheyAreClose() {
     fun between(gap: Float, spacing: Float): Float {
-      val f = GlassField(listOf(GlassRect(0f, 0f, 80f, 80f, 40f), GlassRect(80f + gap, 0f, 80f, 80f, 40f)), GlassField.meltOf(spacing))
+      val f = GlassField(listOf(GlassRect(0f, 0f, 80f, 80f, 40f), GlassRect(80f + gap, 0f, 80f, 80f, 40f)), spacing)
       return f.depth(80f + gap / 2f, 40f)
     }
     assertTrue(between(40f, 40f) < 0f)
-    assertTrue(between(20f, 40f) > 0f)
-    assertTrue(between(20f, 10f) < 0f)
+    assertTrue(between(15f, 40f) > 0f)
+    assertTrue(between(25f, 40f) < 0f)
     // Far from the other nothing changes.
     val one = GlassRect(0f, 0f, 80f, 80f, 40f)
     assertEquals(one.depth(5f, 40f), GlassField(listOf(one, one.copy(left = 200f)), 60f).depth(5f, 40f), 1e-4f)
+  }
+
+  /** Two circles of 60: spacing, gap, and the depth in the middle between them as it was measured on a current system. */
+  @Test
+  fun circlesMeltAsMeasured() {
+    val measured =
+        listOf(
+            Triple(8f, -10f, 7.03f), Triple(8f, 4f, 0.02f), Triple(8f, 10f, -2.98f), Triple(20f, 0f, 5.00f), Triple(20f, 10f, 0f),
+            Triple(40f, -30f, 24.98f), Triple(40f, 0f, 10.01f), Triple(40f, 20f, 0f), Triple(40f, 30f, -4.98f), Triple(60f, -30f, 29.97f), Triple(60f, 30f, 0f))
+    for ((spacing, gap, depth) in measured) {
+      val f = GlassField(listOf(GlassRect(0f, 0f, 60f, 60f, 30f), GlassRect(60f + gap, 0f, 60f, 60f, 30f)), spacing)
+      assertEquals("$spacing $gap", depth, f.depth(60f + gap / 2f, 30f), 0.06f)
+    }
+  }
+
+  @Test
+  fun shapesOverEachOtherDoNotSwell() {
+    val one = GlassRect(0f, 0f, 120f, 80f, 40f)
+    val f = GlassField(listOf(one, one, GlassRect(30f, 15f, 50f, 50f, 25f)), 40f)
+    for (i in 0..11) assertEquals(one.depth(10f * i, 4f), f.depth(10f * i, 4f), 0.02f)
   }
 
   @Test
@@ -184,7 +204,7 @@ class GlassMeshTest {
   @Test
   fun twoShapesHaveOneOutlineOnceTheyMelt() {
     fun outlines(gap: Float): Int {
-      val f = GlassField(listOf(GlassRect(0f, 0f, 80f, 80f, 40f), GlassRect(80f + gap, 0f, 80f, 80f, 40f)), GlassField.meltOf(40f))
+      val f = GlassField(listOf(GlassRect(0f, 0f, 80f, 80f, 40f), GlassRect(80f + gap, 0f, 80f, 80f, 40f)), 40f)
       return Contour.trace(f, -20f, -20f, 180f + gap, 100f, 4f).size
     }
     assertEquals(2, outlines(42f))
@@ -246,6 +266,30 @@ class GlassMeshTest {
   }
 }
 
+class GlassMotionTest {
+  @Test
+  fun everythingBeginsAndEndsAtRest() {
+    for (f in listOf(GlassMotion::grow, GlassMotion::settle, GlassMotion::makeRoom, GlassMotion::part)) {
+      assertEquals(0f, f(0f), 0f)
+      assertEquals(1f, f(GlassMotion.LENGTH), 0.01f)
+    }
+    for (t in listOf(0f, GlassMotion.LENGTH)) {
+      assertEquals(0f, GlassMotion.swell(t, 60f, true), 1e-3f)
+      assertEquals(0f, GlassMotion.lean(t, 80f), 1e-3f)
+    }
+  }
+
+  /** Seconds, and what was measured then: a new circle's share of its size, and the height and place of the old one, 60 dp. */
+  @Test
+  fun itMovesAsMeasured() {
+    for ((t, size) in listOf(0.054f to 0.327f, 0.105f to 0.551f, 0.155f to 0.758f, 0.255f to 0.988f, 0.355f to 1.032f, 0.505f to 1.008f)) {
+      assertEquals(size, GlassMotion.SEED + (1f - GlassMotion.SEED) * GlassMotion.grow(t), 0.02f)
+    }
+    for ((t, h) in listOf(0.059f to 63.9f, 0.109f to 70.2f, 0.159f to 74f, 0.258f to 66.5f, 0.407f to 57.6f)) assertEquals(h, 60f + GlassMotion.swell(t, 60f, false), 0.5f)
+    for ((t, x) in listOf(0.109f to 38.1f, 0.208f to 47.5f, 0.308f to 39.4f, 0.457f to 30.5f)) assertEquals(x, 30f + GlassMotion.lean(t, 80f), 0.5f)
+  }
+}
+
 class DistanceFieldTest {
   @Test
   fun aDiscIsAsDeepAsItsRadius() {
@@ -274,7 +318,7 @@ class GlassShadersTest {
   fun everyUniformHasAValueAndOnlyThose() {
     val declared = Regex("""uniform (?:highp )?(\w+) (\w+)(?:\[(\d+)])?;""")
     val size = mapOf("float" to 1, "vec2" to 2, "vec3" to 3, "vec4" to 4)
-    val given = GlassUniforms.material(GlassParameters.Regular, 2f) + GlassUniforms.shapes(listOf(GlassRect(0f, 0f, 9f, 9f, 2f)), 3f, 4)
+    val given = GlassUniforms.material(GlassParameters.Regular, 2f) + GlassUniforms.shapes(listOf(GlassRect(0f, 0f, 9f, 9f, 2f)), 3f, 4, tints = listOf(-1))
     val found =
         declared.findAll(GlassShaders.agsl(4)).filter { it.groupValues[1] != "shader" }.associate {
           it.groupValues[2] to size.getValue(it.groupValues[1]) * (it.groupValues[3].toIntOrNull() ?: 1)

@@ -157,12 +157,12 @@ public class GlesGlass(private val picture: Bitmap, public val width: Int, publi
       val room = if (o != null) 1 else GlassShaders.roomFor(b.rects.size)
       val q = if (o != null) use("path", flipped) { GlassShaders.glslPath() } else use("glass$room", flipped) { GlassShaders.glsl(room) }
       q.texture("uBehind", behind[i], 0)
-      for ((name, v) in GlassUniforms.material(looks[i], density, b.tint, finger)) q.set(name, v)
+      for ((name, v) in GlassUniforms.material(looks[i], density, finger)) q.set(name, v)
       if (o != null) {
         q.texture("uField", depths, 1)
         q.set("uFieldAt", floatArrayOf(o.left.toFloat(), o.top.toFloat(), o.field.width.toFloat(), o.field.height.toFloat()))
-        q.set("uThere", floatArrayOf(b.presence))
-      } else for ((name, v) in GlassUniforms.shapes(b.rects, b.melt, room)) q.set(name, v)
+        for ((name, v) in GlassUniforms.path(b.presence, b.tint)) q.set(name, v)
+      } else for ((name, v) in GlassUniforms.shapes(b.rects, b.melt, room, tints = b.shapeTints, fade = GlassUniforms.TINT_FADE * density)) q.set(name, v)
       val around = b.around(density)
       val box = b.bounds().apply { inset(-around, -around) }
       q.quad(floor(box.left), floor(box.top), ceil(box.width()) + 1f, ceil(box.height()) + 1f)
@@ -280,7 +280,7 @@ public class GlesGlass(private val picture: Bitmap, public val width: Int, publi
   }
 
   internal companion object {
-    private val ARRAYS = mapOf("uShape" to 4, "uCorner" to 4, "uKind" to 2)
+    private val ARRAYS = mapOf("uShape" to 4, "uCorner" to 4, "uKind" to 2, "uTint" to 4)
 
     fun check(where: String) {
       val e = GLES30.glGetError()
