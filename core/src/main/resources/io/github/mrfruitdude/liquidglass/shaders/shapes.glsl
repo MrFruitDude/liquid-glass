@@ -8,30 +8,28 @@
 
 uniform vec4 uShape[SHAPES];    // each: centre x, y, half width, half height; a half width below 0 is no shape
 uniform vec4 uCorner[SHAPES];   // each: corner radii in px: top left, top right, bottom right, bottom left
-uniform vec2 uKind[SHAPES];     // each: how gradually corners bend in, 0 a circle to 1; how much there is of it, 0 to 1
+uniform vec2 uKind[SHAPES];     // each: how gradually corners bend in, 0 a quarter circle to 1 a continuous corner; how much there is of it, 0 to 1
 uniform vec4 uTint[SHAPES];     // each: colour, not premultiplied; alpha is how strong
 uniform float uTintFade;        // so far beyond its own shape a tint reaches into the others, px
 uniform float uMelt;            // the spacing: edges that face each other begin to melt at half of this, px
 
 // Depth of p, relative to the middle of the shape, inside its outline (negative outside), and which way the edge faces.
-// A corner is a superellipse that starts up to 1.18 radii from the corner. A full circle stays a circle.
+// A continuous corner begins 1.53 radii from the corner, if there is room. All of it is measured from one point, as far in:
+// so the lens bends straight towards that, which is what the glass this was measured on does. A full circle stays a circle.
 float outline(vec2 p, vec2 hs, vec4 radii, float smoothing, out vec2 n) {
     float r = p.x < 0.0 ? (p.y < 0.0 ? radii.x : radii.w) : (p.y < 0.0 ? radii.y : radii.z);
-    r = clamp(r, 0.01, max(min(hs.x, hs.y), 0.01));
-    float k = clamp(min(hs.x, hs.y) / r, 1.0, 1.0 + 0.18 * smoothing), R = r * k;
-    float e = 2.0 + 2.5 * (k - 1.0);
-    vec2 q = abs(p) - (hs - R), sg = vec2(p.x < 0.0 ? -1.0 : 1.0, p.y < 0.0 ? -1.0 : 1.0);
-    float m = max(q.x, q.y);
+    float room = max(min(hs.x, hs.y), 0.01);
+    r = clamp(r, 0.01, room);
+    float far = min(r * (1.0 + 0.527 * smoothing), room);
+    vec2 q = abs(p) - (hs - far), sg = vec2(p.x < 0.0 ? -1.0 : 1.0, p.y < 0.0 ? -1.0 : 1.0);
     if (min(q.x, q.y) <= 0.0) {
         n = (q.x > q.y ? vec2(1.0, 0.0) : vec2(0.0, 1.0)) * sg;
-        return R - m;
+        return far - max(q.x, q.y);
     }
-    vec2 u = max(q / m, vec2(1e-4));                 // scaled, so that pow stays in range
-    float f = pow(pow(u.x, e) + pow(u.y, e), 1.0 / e);
-    vec2 g = pow(u / f, vec2(e - 1.0));
-    float l = length(g);
-    n = g / l * sg;
-    return (R - f * m) / l;
+    float rho = max(length(q), 1e-4), s = 2.0 * q.x * q.y / (rho * rho);
+    float k = 0.418 * (1.0 - r / far) * pow(clamp(s, 1e-4, 1.0), 2.549) * (1.0 + 0.267 * (1.0 - s * s));
+    n = q / rho * sg;
+    return far - rho + k * min(rho, far);
 }
 
 // Depth of w inside all shapes together, the way the edge faces, and how much there is of the glass here.

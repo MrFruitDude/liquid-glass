@@ -94,7 +94,7 @@ class PicturesTest {
 
   @Test
   fun presets() =
-      take("presets", 660, 560) {
+      take("presets", 660, 540) {
         GlassScene({ Picture(Scene.Dunes) }, Modifier.fillMaxSize()) {
           Column(Modifier.align(Alignment.Center), verticalArrangement = Arrangement.spacedBy(24.dp)) {
             for (row in Preset.entries.chunked(2)) Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
@@ -111,6 +111,7 @@ class PicturesTest {
     take("playground", 411, 891) { Sample(Page.Tune) }
     take("melt", 411, 560, 1200) { Melt(expandedAtFirst = true) }
     take("controls", 411, 460) { Controls() }
+    take("panel", 411, 460) { Panel() }
     take("scroll-soft", 411, 560) { Scroll() }
     take("scroll-hard", 411, 560) { Scroll(ScrollEdgeEffectStyle.hard) }
     take("extend", 411, 560) { Extend() }

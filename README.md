@@ -51,7 +51,7 @@ Glass.regular
 |---|---|---|---|---|
 | `aberration` | red and blue part where the edge bends | 0 to 0.5 | 0.06 | 0.06 |
 | `lensing` | how strongly the edge bends | 0 to 2 | 1 | 1 |
-| `depth` | how far in the bent edge reaches | 0 to 40 dp | 20 dp | 12 dp |
+| `depth` | how far in the bent edge reaches | 0 to 40 dp | 20 dp | 20 dp |
 | `frosting` | blur of what is behind | 0 to 30 dp | 5 dp | 4.7 dp |
 | `highlight` | the bright rim; `angle` is where the light comes from, in degrees | 0 to 2 | 1, 90° | 1, 90° |
 | `brightness` | light added or taken | -1 to 1 | 0 | 0 |
@@ -75,9 +75,21 @@ Low, default and high (the first three with `frosting(1.dp)`, to show what the e
 | `saturation` | ![saturation](docs/images/tune-saturation.png) |
 | `shadow` | ![shadow](docs/images/tune-shadow.png) |
 
-![The five presets over a picture](docs/images/presets.png)
+![The presets over a picture](docs/images/presets.png)
 
-**Presets:** `Glass.regular`, `Glass.clear`, `Glass.frosted`, `Glass.crystal`, `Glass.prism`, and `Glass.identity` for none.
+**Presets:** `Glass.regular`, `Glass.clear`, `Glass.control`, `Glass.frosted`, `Glass.crystal`, `Glass.prism`, and `Glass.identity` for none.
+
+`Glass.control` is the glass of a control panel, by numbers measured px by px on a running system: a strong bend, no parting of
+colours, a rim that takes on the glass's own colour. It is made for a darkened screen. Darken what lies around it, not what is seen
+through it, as the page "Panel" of the sample does. Grey signs on it are made of the glass itself:
+
+```kotlin
+Box(Modifier.glassEffect(Glass.control, Circle).size(76.dp)) {
+  Icon(Next, null, Modifier.glassInk(Glass.control))     // the glass below, a little brighter and with more colour
+}
+```
+
+<img src="docs/images/panel.png" width="300" alt="A control panel of glass over a darkened picture">
 
 **For a whole app, or a part of it:**
 
@@ -103,8 +115,8 @@ The library is not published yet. Until then, build it: `./gradlew publishToMave
 repositories { mavenLocal() }
 
 dependencies {
-  implementation("io.github.mrfruitdude.liquidglass:liquid-glass-compose:0.2.0")   // Jetpack Compose
-  implementation("io.github.mrfruitdude.liquidglass:liquid-glass-views:0.2.0")     // plain views
+  implementation("io.github.mrfruitdude.liquidglass:liquid-glass-compose:0.3.0")   // Jetpack Compose
+  implementation("io.github.mrfruitdude.liquidglass:liquid-glass-views:0.3.0")     // plain views
 }
 ```
 
@@ -123,6 +135,24 @@ Box {
 ```
 
 For a wallpaper or any other fixed picture, `rememberGlassBackdrop(picture)` is much less work, most of all before Android 13.
+
+## The lens
+
+All glass that could be measured bends what is behind it by one curve, the profile of a quarter circle. At depth `d` it shows what
+lies this much further in:
+
+```
+strength * (1 - sqrt(1 - (1 - d / depth)^2))
+```
+
+| Measured | Strength | Depth |
+|---|---|---|
+| Control panel, panes of any size | 60 dp | 20 dp |
+| A sheet that covers the screen | 44 dp | 20 dp |
+| Round button in a bar | 24.5 dp | 12 dp |
+
+Every preset uses this curve. `regular` and `control` have the first row, and `clear` has 35 dp over 20 dp, which was fitted to a
+picture and not measured in the same way. In `GlassParameters` they are `refractionAmount` and `depth`.
 
 ## How glass meets glass
 

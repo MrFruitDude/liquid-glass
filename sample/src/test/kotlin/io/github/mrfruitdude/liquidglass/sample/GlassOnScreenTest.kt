@@ -38,6 +38,7 @@ import io.github.mrfruitdude.liquidglass.compose.ProvideGlassStyle
 import io.github.mrfruitdude.liquidglass.compose.RoundedRectangle
 import io.github.mrfruitdude.liquidglass.compose.glassEffect
 import io.github.mrfruitdude.liquidglass.compose.glassEffectID
+import io.github.mrfruitdude.liquidglass.compose.glassInk
 import io.github.mrfruitdude.liquidglass.compose.rememberGlassBackdrop
 import io.github.mrfruitdude.liquidglass.compose.rememberGlassNamespace
 import io.github.mrfruitdude.liquidglass.engine.GlassTechnique
@@ -173,6 +174,21 @@ class GlassOnScreenTest {
     stage.pass(1000)
     assertTrue(there() > 0.04f)
     stage.close()
+  }
+
+  /** Over an even colour the glass and the signs on it can be worked out: 0.236 and 0.32 of the grey, and 32 of 255 more. */
+  @Test
+  fun signsOfGlassAreTheGlassOnlyBrighter() {
+    val b = picture {
+      GlassScene({ Box(Modifier.fillMaxSize().background(Color(0xFF808080))) }, Modifier.fillMaxSize()) {
+        Box(Modifier.offset(60.dp, 60.dp).glassEffect(Glass.control, RoundedRectangle(30.dp)).size(200.dp)) {
+          Box(Modifier.offset(80.dp, 80.dp).glassInk(Glass.control).size(40.dp).background(Color.Black))
+        }
+      }
+    }
+    val glass = Color(b.getPixel(2 * 120, 2 * 160)).green
+    assertEquals(0.236f + 0.324f * 0.502f, glass, 0.01f)
+    assertEquals(glass + Glass.INK_LIFT, Color(b.getPixel(2 * 160, 2 * 160)).green, 0.012f)
   }
 
   /** What is on glass goes with it: seen half way, then gone. */

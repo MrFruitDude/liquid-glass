@@ -48,6 +48,9 @@ public data class GlassEffect(val parameters: GlassParameters, val tintColor: In
     /** Shows nearly all of what is behind it. */
     Clear(GlassParameters.Clear),
 
+    /** The glass of a control panel, for a darkened screen. */
+    Control(GlassParameters.Control),
+
     /** Only colours and light come through. */
     Frosted(GlassParameters.Frosted),
 

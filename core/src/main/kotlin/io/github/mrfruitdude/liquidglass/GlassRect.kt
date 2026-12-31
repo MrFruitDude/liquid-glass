@@ -59,38 +59,33 @@ public data class GlassRect(
     val px = x - left - hw
     val py = y - top - hh
     val c = corner(if (px < 0f) (if (py < 0f) 0 else 3) else if (py < 0f) 1 else 2)
-    val r = c.radius
-    val e = c.power
     val sx = if (px < 0f) -1f else 1f
     val sy = if (py < 0f) -1f else 1f
-    val qx = abs(px) - (hw - r)
-    val qy = abs(py) - (hh - r)
-    val m = max(qx, qy)
+    val qx = abs(px) - (hw - c.far)
+    val qy = abs(py) - (hh - c.far)
     if (min(qx, qy) <= 0f) {
       normal[0] = if (qx > qy) sx else 0f
       normal[1] = if (qx > qy) 0f else sy
-      return r - m
+      return c.far - max(qx, qy)
     }
-    val ux = max(qx / m, 1e-4f)
-    val uy = max(qy / m, 1e-4f)
-    val f = (ux.pow(e) + uy.pow(e)).pow(1f / e)
-    val gx = (ux / f).pow(e - 1f)
-    val gy = (uy / f).pow(e - 1f)
-    val l = sqrt(gx * gx + gy * gy)
-    normal[0] = gx / l * sx
-    normal[1] = gy / l * sy
-    return (r - f * m) / l
+    val rho = max(sqrt(qx * qx + qy * qy), 1e-4f)
+    normal[0] = qx / rho * sx
+    normal[1] = qy / rho * sy
+    return c.far - rho + c.bulge(2f * qx * qy / (rho * rho)) * min(rho, c.far)
   }
 
-  /** From where a corner bends, and the power of its superellipse. */
-  internal class Corner(val radius: Float, val power: Float)
+  /** The point that all of a corner is measured from lies [far] in from both sides. */
+  internal class Corner(val far: Float, private val more: Float) {
+    /** How much further out than a circle the outline lies, as a share of [far], for the sine [s] of twice the angle. */
+    fun bulge(s: Float): Float = more * s.coerceIn(1e-4f, 1f).pow(2.549f) * (1f + 0.267f * (1f - s * s))
+  }
 
   /** [i] counts clockwise from the top left. */
   internal fun corner(i: Int): Corner {
-    val half = max(side / 2f, 0.01f)
-    val r = (when (i) { 0 -> topLeft; 1 -> topRight; 2 -> bottomRight; else -> bottomLeft }).coerceIn(0.01f, half)
-    val k = (half / r).coerceIn(1f, 1f + 0.18f * smoothing)
-    return Corner(r * k, 2f + 2.5f * (k - 1f))
+    val room = max(side / 2f, 0.01f)
+    val r = (when (i) { 0 -> topLeft; 1 -> topRight; 2 -> bottomRight; else -> bottomLeft }).coerceIn(0.01f, room)
+    val far = min(r * (1f + 0.527f * smoothing), room)
+    return Corner(far, 0.418f * (1f - r / far))
   }
 
   /** Between this one (0) and [to] (1), or a little beyond either. */

@@ -17,13 +17,27 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class GlassParametersTest {
-  private val home = GlassParameters.Clear.scaled(1f / GlassParameters.CLEAR_UNIT)
-
+  /** In px of 0.5 dp: depth, and how much further in lies what was seen there. */
   @Test
   fun theLensIsTheOneThatWasMeasured() {
-    // Depth and what is seen there, in units.
-    for ((d, s) in listOf(4f to 35f, 7f to 32f, 10f to 26f, 13f to 21f, 15f to 18f)) assertEquals(s, home.source(d), 2f)
-    assertEquals(30f, home.source(30f), 0f)
+    val p = GlassParameters.Control
+    for ((d, s) in listOf(0.5f to 101f, 1.5f to 87.5f, 3.5f to 71.1f, 6.5f to 54.7f, 10.5f to 38.8f, 16.5f to 22.9f, 24.5f to 9.4f, 32.5f to 2.2f, 40.5f to 0f)) {
+      assertEquals(s, 2f * (p.source(d / 2f) - d / 2f), 0.5f)
+    }
+    // It turns where it looks least deep.
+    assertEquals(33.5f, (0..40).minOf { 2f * p.source(it / 2f) }, 0.5f)
+  }
+
+  /** Light added over black, of 255, by the way the edge faces. */
+  @Test
+  fun theRimIsTheOneThatWasMeasured() {
+    val p = GlassParameters.Control
+    fun added(d: Float, degrees: Float) = kotlin.math.sin(degrees * PI.toFloat() / 180f).let { up -> 255f * (p.rim(d / 2f, up) + p.sheen(d / 2f, up)) }
+    // Without the colour of the glass, 60 of 255 there, which adds 1.3 times that share.
+    for ((d, light) in listOf(1.5f to 58f, 3.5f to 14f, 5.5f to 9f, 8.5f to 4f, 12.5f to 2f)) assertEquals(light / 1.31f, added(d, 90f), 4f)
+    assertEquals(24f / 70f, added(1.5f, 45f) / added(1.5f, 90f), 0.05f)
+    assertEquals(0f, added(1.5f, 0f), 0.1f)
+    assertTrue(p.hair(p.hairlineDepth, 0f) > 0.8f && p.hair(p.hairlineDepth, 1f) < 0.01f)
   }
 
   @Test
@@ -41,7 +55,7 @@ class GlassParametersTest {
     assertEquals(39f, p.forSize(60f).refractionAmount, 0.1f)
     assertEquals(5.83f, p.forSize(60f).frosting, 0.01f)
     assertEquals(60f, p.forSize(150f).refractionAmount, 0f)
-    assertEquals(18f, p.forSize(20f).refractionAmount, 0.01f)
+    assertEquals(60f, GlassParameters.Control.forSize(20f).refractionAmount, 0f)
   }
 
   @Test
@@ -185,7 +199,7 @@ class GlassMeshTest {
       val at = c.inset(floatArrayOf(0f, 10f, 30f))
       for (i in 0 until c.size) {
         val o = 2 * (2 * c.size + i)
-        assertEquals("$r $i", 30f, r.depth(at[o], at[o + 1]), 2.5f)
+        assertEquals("$r $i", 30f, r.depth(at[o], at[o + 1]), 0.1f)
       }
     }
   }

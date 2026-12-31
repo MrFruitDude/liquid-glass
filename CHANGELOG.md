@@ -2,6 +2,16 @@
 
 This project follows [semantic versioning](https://semver.org). Before 1.0 the API may change with a new minor version.
 
+## 0.3.0
+
+- The lens has the curve that was measured, the profile of a quarter circle, in place of an S curve. All presets look a little
+  different: the bend is strongest at the very edge and runs out more slowly.
+- `Glass.control`, the measured glass of a control panel, also as `GlassEffect.Style.Control` for views.
+- `Modifier.glassInk` for signs that are made of the glass below them.
+- Continuous corners by the measured formula. Bend and light run straight towards one point in each.
+- New in `GlassParameters`: `outsideAmount`, `outsideShare`, `outsideFade`, `rimSpread`, `rimTint`, `sheen`, `sheenWidth`,
+  `hairlineFacing`. Gone: `refractionHold`. The bend no longer has a limit on small panes.
+
 ## 0.2.0
 
 - Glass melts by a new formula: later than before, at half the spacing, and without swelling where shapes overlap.

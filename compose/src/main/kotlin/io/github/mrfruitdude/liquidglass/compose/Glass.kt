@@ -12,6 +12,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.isUnspecified
@@ -49,14 +50,14 @@ private constructor(public val parameters: GlassParameters, public val tint: Col
 
   /**
    * How far red and blue part where the edge bends what is behind it, as a share of the bend: 0 to 0.5. [regular] and [clear]
-   * have 0.06, which is seen as depth and not as a rainbow; [prism] has 0.25.
+   * have 0.06, which is seen as depth and not as a rainbow; [prism] has 0.25, [control] has none.
    */
   public fun aberration(amount: Float): Glass = with(parameters.copy(aberration = amount))
 
   /** How strongly the edge bends what is behind it: 0 to 2. 1 is as the preset does it. */
   public fun lensing(strength: Float): Glass = with(parameters.copy(lensing = strength))
 
-  /** How far in the bent edge reaches: 0 to 40 dp. [regular] has 20 dp, [clear] 12 dp. */
+  /** How far in the bent edge reaches: 0 to 40 dp. [regular] has 20 dp, [clear] too. */
   public fun depth(depth: Dp): Glass = with(parameters.copy(depth = depth.value))
 
   /** Blur of what is behind the glass, as a standard deviation: 0 to 30 dp. [regular] has 5 dp, [clear] 4.7 dp. */
@@ -84,6 +85,16 @@ private constructor(public val parameters: GlassParameters, public val tint: Col
   /** The same glass with any other of its numbers changed. */
   public fun parameters(change: GlassParameters.() -> GlassParameters): Glass = with(parameters.change())
 
+  /**
+   * What signs on this glass are made of, see [Modifier.glassInk]: the glass itself without its edge, brighter by [lift] and
+   * with half as much colour again.
+   */
+  public fun ink(lift: Float = INK_LIFT): Glass =
+      with(
+          parameters.copy(
+              lensing = 0f, aberration = 0f, highlight = 0f, shadow = 0f, bleedAmount = 0f, outsideShare = 0f, smallBlur = 1f,
+              brightness = parameters.brightness + lift, saturation = parameters.saturation * 1.5f))
+
   private fun with(p: GlassParameters) = Glass(p, tint, isInteractive, isIdentity)
 
   internal val tintArgb: Int
@@ -98,11 +109,20 @@ private constructor(public val parameters: GlassParameters, public val tint: Col
 
   /** The variants. */
   public companion object {
+    /** How much brighter than the glass signs are that are made of it, as it was measured. */
+    public const val INK_LIFT: Float = 32f / 255f
+
     /** Milky glass on which words are easy to read, whatever lies behind it. The default. */
     public val regular: Glass = Glass(GlassParameters.Regular)
 
     /** Glass that shows nearly all of what is behind it. Over bright pictures darken those a little for words on it. */
     public val clear: Glass = Glass(GlassParameters.Clear)
+
+    /**
+     * The glass of a control panel, by numbers measured px by px: strongly bent, even in colour, and calm enough for white
+     * signs on it. It is made for a darkened screen, see `GlassParameters.Control`. For grey signs there is [Modifier.glassInk].
+     */
+    public val control: Glass = Glass(GlassParameters.Control)
 
     /** Like etched glass: only colours and light come through. */
     public val frosted: Glass = Glass(GlassParameters.Frosted)

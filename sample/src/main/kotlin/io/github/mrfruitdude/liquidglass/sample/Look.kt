@@ -21,6 +21,7 @@ import kotlin.math.abs
 enum class Preset(val glass: Glass) {
   regular(Glass.regular),
   clear(Glass.clear),
+  control(Glass.control),
   frosted(Glass.frosted),
   crystal(Glass.crystal),
   prism(Glass.prism),

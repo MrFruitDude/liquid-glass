@@ -32,6 +32,8 @@ public class Contour private constructor(
     private val reach: FloatArray,
     private val inner: FloatArray,
     private val field: DepthField?,
+    /** In a continuous corner: how much further out than a circle each point lies, as a share of [reach]. */
+    private val bulge: FloatArray? = null,
 ) {
   /** How many points there are. */
   public val size: Int
@@ -44,7 +46,10 @@ public class Contour private constructor(
   public fun inset(depths: FloatArray): FloatArray {
     val out = FloatArray(points.size * depths.size)
     for (k in depths.indices) for (i in 0 until size) {
-      val d = depths[k]
+      // There the depth grows more slowly than the way inwards once that is past the circle.
+      val more = bulge?.get(i) ?: 0f
+      val circle = more * reach[i]
+      val d = depths[k].let { if (it <= circle) it else circle + (it - circle) / (1f - more) }
       val along = min(d, reach[i])
       val further = d - along
       var x = points[2 * i] - normals[2 * i] * along + inner[2 * i] * further
@@ -68,31 +73,29 @@ public class Contour private constructor(
       val points = FloatArray(2 * n)
       val normals = FloatArray(2 * n)
       val reach = FloatArray(n)
+      val bulge = FloatArray(n)
       val inner = FloatArray(2 * n)
       for (i in 0 until n) {
         val which = i / (steps + 1)
         val c = r.corner(which)
         // From the start of the corner to its end, clockwise.
         val a = (i % (steps + 1)) / steps.toFloat() * PI.toFloat() / 2f
-        val s = sin(a).coerceIn(0f, 1f).pow(2f / c.power)
-        val t = cos(a).coerceIn(0f, 1f).pow(2f / c.power)
         val sx = if (which == 0 || which == 3) -1f else 1f
         val sy = if (which < 2) -1f else 1f
         // Corners 0 and 2 start on the upright side, 1 and 3 on the level one.
-        val ux = if (which % 2 == 0) t else s
-        val uy = if (which % 2 == 0) s else t
-        points[2 * i] = (if (sx < 0f) r.left + c.radius else r.right - c.radius) + sx * c.radius * ux
-        points[2 * i + 1] = (if (sy < 0f) r.top + c.radius else r.bottom - c.radius) + sy * c.radius * uy
-        val nx = ux.pow(c.power - 1f)
-        val ny = uy.pow(c.power - 1f)
-        val l = sqrt(nx * nx + ny * ny)
-        normals[2 * i] = sx * nx / l
-        normals[2 * i + 1] = sy * ny / l
-        reach[i] = c.radius
+        val ux = (if (which % 2 == 0) cos(a) else sin(a)).coerceIn(0f, 1f)
+        val uy = (if (which % 2 == 0) sin(a) else cos(a)).coerceIn(0f, 1f)
+        if (ux > 0f && uy > 0f) bulge[i] = c.bulge(2f * ux * uy)
+        val rho = c.far * (1f + bulge[i])
+        points[2 * i] = (if (sx < 0f) r.left + c.far else r.right - c.far) + sx * rho * ux
+        points[2 * i + 1] = (if (sy < 0f) r.top + c.far else r.bottom - c.far) + sy * rho * uy
+        normals[2 * i] = sx * ux
+        normals[2 * i + 1] = sy * uy
+        reach[i] = c.far
         inner[2 * i] = -sx
         inner[2 * i + 1] = -sy
       }
-      return Contour(points, normals, reach, inner, null)
+      return Contour(points, normals, reach, inner, null, bulge)
     }
 
     /**
@@ -198,7 +201,7 @@ public class Piece(public val clip: FloatArray, public val map: FloatArray)
 /** Glass without a shader: its edge as bands of triangles along the outline. Everything here is in px. */
 public object GlassMeshes {
   /** Where the bend is cut, as shares of its height: close together where it changes most. */
-  private val CUTS = floatArrayOf(0f, 0.09f, 0.18f, 0.31f, 0.45f, 0.59f, 0.74f, 0.87f, 1f)
+  private val CUTS = floatArrayOf(0f, 0.015f, 0.05f, 0.11f, 0.2f, 0.32f, 0.48f, 0.7f, 1f)
 
   /**
    * The bent edge along [c], for the parameters [p] in dp and [density] px to one. Nothing is bent deeper than [most] px.
@@ -248,7 +251,7 @@ public object GlassMeshes {
     return out
   }
 
-  private val FEW_CUTS = floatArrayOf(0f, 0.22f, 0.42f, 0.62f, 1f)
+  private val FEW_CUTS = floatArrayOf(0f, 0.06f, 0.2f, 0.48f, 1f)
 
   /** How far a piece reaches over its neighbours, px, so no seam shows between them. */
   private const val OVER = 0.75f
@@ -314,6 +317,7 @@ public object GlassMeshes {
   public fun light(c: Contour, p: GlassParameters, density: Float, most: Float): LightMesh {
     val depths =
         (listOf(0f, p.glowWidth * 0.25f, p.glowWidth * 0.5f, p.glowWidth) +
+                (if (p.sheen > 0f) listOf(0.0622f, 0.127f, 0.25f, 0.5f, 1f).map { it * p.sheenWidth } else emptyList()) +
                 (-1..1).flatMap { w -> (-1..1).map { p.rimDepth + w * p.rimAberration * p.aberration + it * p.rimWidth } })
             .filter { it >= 0f && it * density <= max(most, 1f) }
             .distinct()
@@ -322,7 +326,9 @@ public object GlassMeshes {
     return colored(c, p, depths, density) { d, f ->
       // The glow multiplies in the shader. Over what is not known here it adds as much as over a middle grey.
       val glow = 0.6f * p.glow(d, f)
-      val parts = FloatArray(3) { p.rim(d, f, it - 1) + glow }
+      // Nor is the colour of the glass, which the light takes on.
+      val own = 1f + 0.45f * p.rimTint
+      val parts = FloatArray(3) { (p.rim(d, f, it - 1) + p.sheen(d, f)) * own + glow }
       val a = parts.max().coerceIn(0f, 1f)
       if (a <= 0f) 0 else argb(a, parts[0] / a, parts[1] / a, parts[2] / a)
     }
@@ -333,7 +339,7 @@ public object GlassMeshes {
     val w = max(p.hairlineWidth, 0.5f / density)
     val q = p.copy(hairlineWidth = w)
     val strength = p.hairlineWidth / w
-    return colored(c, p, floatArrayOf(p.hairlineDepth - w, p.hairlineDepth, p.hairlineDepth + w), density) { d, _ -> argb(q.hair(d) * strength, 0f, 0f, 0f) }
+    return colored(c, p, floatArrayOf(p.hairlineDepth - w, p.hairlineDepth, p.hairlineDepth + w), density) { d, f -> argb(q.hair(d, f) * strength, 0f, 0f, 0f) }
   }
 
   /** The soft shadow around [c], to be drawn moved down and only outside of the glass. */

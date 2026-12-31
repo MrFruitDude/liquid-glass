@@ -40,6 +40,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -67,15 +68,19 @@ import io.github.mrfruitdude.liquidglass.compose.GlassButtonStyle
 import io.github.mrfruitdude.liquidglass.compose.GlassEffectContainer
 import io.github.mrfruitdude.liquidglass.compose.GlassEffectTransition
 import io.github.mrfruitdude.liquidglass.compose.GlassScene
+import io.github.mrfruitdude.liquidglass.compose.LocalGlassBackdrop
 import io.github.mrfruitdude.liquidglass.compose.LocalGlassContentColor
 import io.github.mrfruitdude.liquidglass.compose.ProvideGlassStyle
 import io.github.mrfruitdude.liquidglass.compose.RoundedRectangle
 import io.github.mrfruitdude.liquidglass.compose.ScrollEdgeEffectStyle
 import io.github.mrfruitdude.liquidglass.compose.backgroundExtensionEffect
+import io.github.mrfruitdude.liquidglass.compose.glassBackdrop
 import io.github.mrfruitdude.liquidglass.compose.glassEffect
 import io.github.mrfruitdude.liquidglass.compose.glassEffectID
 import io.github.mrfruitdude.liquidglass.compose.glassEffectTransition
 import io.github.mrfruitdude.liquidglass.compose.glassEffectUnion
+import io.github.mrfruitdude.liquidglass.compose.glassInk
+import io.github.mrfruitdude.liquidglass.compose.rememberGlassBackdrop
 import io.github.mrfruitdude.liquidglass.compose.rememberGlassNamespace
 import io.github.mrfruitdude.liquidglass.compose.scrollEdgeEffectStyle
 import kotlin.math.roundToInt
@@ -93,6 +98,7 @@ enum class Page(val title: String) {
   Tune("Tune"),
   Melt("Melt"),
   Controls("Controls"),
+  Panel("Panel"),
   Scroll("Scroll"),
   Extend("Extend"),
   Views("Views"),
@@ -106,6 +112,7 @@ fun Sample(first: Page = Page.Tune) {
       Page.Tune -> Playground()
       Page.Melt -> Melt()
       Page.Controls -> Controls()
+      Page.Panel -> Panel()
       Page.Scroll -> Scroll()
       Page.Extend -> Extend()
       Page.Views -> Views()
@@ -271,6 +278,43 @@ private fun Buttons() =
       GlassButton(onClick = {}, style = GlassButtonStyle.Prominent) { Words("Prominent", color = LocalGlassContentColor.current) }
       GlassButton(onClick = {}, enabled = false) { Words("Off", color = LocalGlassContentColor.current) }
     }
+
+/** A control panel over a darkened picture. What is seen through the glass is the picture as it was, not the darkened one. */
+@Composable
+fun Panel(scene: Scene = Scene.Dunes) {
+  val backdrop = rememberGlassBackdrop()
+  Box(Modifier.fillMaxSize()) {
+    Picture(scene, Modifier.fillMaxSize().glassBackdrop(backdrop))
+    Box(Modifier.fillMaxSize().background(Color(0xA6000000)))
+    CompositionLocalProvider(LocalGlassBackdrop provides backdrop) {
+      ProvideGlassStyle(Glass.control) {
+        Column(Modifier.align(Alignment.Center), verticalArrangement = Arrangement.spacedBy(17.dp)) {
+          Row(horizontalArrangement = Arrangement.spacedBy(17.dp)) {
+            Column(Modifier.glassEffect(shape = RoundedRectangle(34.dp)).size(230.dp, 169.dp).padding(22.dp), verticalArrangement = Arrangement.SpaceBetween) {
+              Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Words("Evening walk", size = 20.sp, weight = FontWeight.SemiBold)
+                Words("Field recording", Modifier.glassInk(lift = 0.3f), size = 15.sp)
+              }
+              Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                SignOf(Sign.Back, Modifier.glassInk(), size = 38.dp)
+                SignOf(Sign.Play, size = 38.dp)
+                SignOf(Sign.Next, size = 38.dp)
+              }
+            }
+            Box(Modifier.glassEffect().size(76.dp, 169.dp), contentAlignment = Alignment.BottomCenter) {
+              Box(Modifier.padding(bottom = 26.dp)) { SignOf(Sign.Plus, size = 30.dp) }
+            }
+          }
+          Row(horizontalArrangement = Arrangement.spacedBy(17.dp)) {
+            for (s in listOf(Sign.Pause, Sign.More, Sign.Plus)) {
+              Box(Modifier.glassEffect(Glass.control.interactive(), Circle).size(76.dp), contentAlignment = Alignment.Center) { SignOf(s, size = 32.dp) }
+            }
+          }
+        }
+      }
+    }
+  }
+}
 
 /** A list that goes out of sight below glass, which sees it move. */
 @Composable
